@@ -82,40 +82,63 @@ export default function InquiryModal({ propertyId, onClose ,initialArrival, init
         res.data?.inquiry?.property?.property?.title || "Property";
 
       // 🔥 SEND EMAIL
-      await emailjs.send(
-        "service_t1dtkqc",
-        "template_1hmh0cs",
-        {
-          name: form.name,
-          email: form.email,
-          phone: form.phone,
-          Arrival: form.Arrival.toLocaleDateString("en-US", {
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-          }),
+     
+const recipientEmails = res.data?.recipientEmails || [];
 
-          Departure: form.Departure.toLocaleDateString("en-US", {
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-          }),
-          adults: form.Adults,
-          kids: form.Kids,
-          message: form.message,
+console.log("RECIPIENT EMAILS:", recipientEmails);
 
-          property: propertyName, // 🔥 IMPORTANT
-        },
-        "jViExLAlcltfrIIX0",
-      );
+if (!recipientEmails.length) {
+  throw new Error("Property recipient email not found");
+}
 
-      // UI
-      setPropertyTitle(propertyName);
-      console.log("FULL RESPONSE:", res.data);
-      setSuccess("Inquiry sent successfully!");
+const emailPayload = {
+  to_email: recipientEmails[0],
+  name: form.name,
+  email: form.email,
+  phone: form.phone,
+  Arrival: form.Arrival.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }),
+  Departure: form.Departure.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }),
+  adults: form.Adults,
+  kids: form.Kids,
+  message: form.message,
+  property: propertyName,
+};
 
-      setPropertyTitle(res.data?.inquiry?.property?.title || "");
-      setSuccess("Inquiry sent successfully!");
+console.log("EMAILJS PAYLOAD:", emailPayload);
+
+try {
+  const emailResponse = await emailjs.send(
+    "service_t1dtkqc",
+    "template_1hmh0cs",
+    emailPayload,
+    "jViExLAlcltfrIIX0"
+  );
+
+  console.log("EMAILJS SUCCESS:", emailResponse);
+
+} catch (err) {
+  console.error("INQUIRY ERROR:", err);
+  console.error("EMAILJS ERROR:", err.text);
+
+  setError(
+    err.response?.data?.error ||
+    err.text ||
+    err.message ||
+    "Something went wrong"
+  );
+}
+
+
+     setPropertyTitle(propertyName);
+setSuccess("Inquiry sent successfully!");
 
       setForm({
         name: "",

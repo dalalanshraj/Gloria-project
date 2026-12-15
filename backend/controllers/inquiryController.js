@@ -1,12 +1,23 @@
 import Inquiry from "../models/Inquiry.js";
-
-// USER → CREATE INQUIRY
-
+import Listing from "../models/Listing.js";
 import mongoose from "mongoose";
 
+
 export const createInquiry = async (req, res) => {
+  console.log("🔥 UPDATED CONTROLLER RUNNING");
+
   try {
-    const { property, name, email, phone, message, Arrival , Departure , Adults , Kids } = req.body;
+    const {
+      property,
+      name,
+      email,
+      phone,
+      message,
+      Arrival,
+      Departure,
+      Adults,
+      Kids,
+    } = req.body;
 
     if (!property) {
       return res.status(400).json({ error: "Property is required" });
@@ -16,6 +27,28 @@ export const createInquiry = async (req, res) => {
       return res.status(400).json({ error: "Invalid property ID" });
     }
 
+    // Fetch property directly from Listing collection
+    const listing = await Listing.findById(property).lean();
+
+    console.log("LISTING FOUND:", !!listing);
+    console.log("FULL LISTING:", JSON.stringify(listing, null, 2));
+
+    if (!listing) {
+      return res.status(404).json({ error: "Property not found" });
+    }
+
+    const propertyData = listing.property || {};
+
+    const recipientEmails = [
+      propertyData.email,
+      propertyData.altEmail,
+    ].filter(Boolean);
+
+    console.log("PRIMARY EMAIL:", propertyData.email);
+    console.log("ALTERNATE EMAIL:", propertyData.altEmail);
+    console.log("RECIPIENT EMAILS:", recipientEmails);
+
+    // Save inquiry
     const inquiry = await Inquiry.create({
       property,
       name,
@@ -28,30 +61,27 @@ export const createInquiry = async (req, res) => {
       Kids,
     });
 
-  const populatedInquiry = await Inquiry.findById(inquiry._id)
-  .populate({
-  path: "property",
-  select: "property.title",
-})
-  .lean();
-
-console.log("👉 RAW PROPERTY ID:", property);
-
-const listingCheck = await mongoose.model("Listing").findById(property);
-console.log("👉 LISTING FOUND:", listingCheck);
-
-console.log("👉 POPULATED RESULT:", populatedInquiry);
-
-    res.status(201).json({
+    return res.status(201).json({
       message: "Inquiry submitted successfully",
-      inquiry: populatedInquiry,
+      inquiry: {
+        ...inquiry.toObject(),
+        property: {
+          _id: listing._id,
+          property: propertyData,
+        },
+      },
+      recipientEmails,
     });
 
   } catch (err) {
-    console.log("ERROR:", err);
-    res.status(500).json({ error: err.message });
+    console.error("CREATE INQUIRY ERROR:", err);
+
+    return res.status(500).json({
+      error: err.message,
+    });
   }
 };
+
 
 // ADMIN → GET ALL
 export const getAllInquiries = async (req, res) => {
